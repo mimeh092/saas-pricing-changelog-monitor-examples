@@ -3,6 +3,45 @@
   "nodes": [
     {
       "parameters": {
+        "content": "## Monitor SaaS Competitor Pricing & Changelogs (Zero False Positives)\n\n### Purpose\nChecks public SaaS pricing pages, changelogs, and RSS/Atom feeds every day without a headless browser or LLM calls. Fires a Slack alert **only** when `changed === true` (`baseline`, `unchanged`, and HTTP errors all return `changed: false` — zero Day-1 alert storms).\n\n### Setup (3 minutes)\n1. Set environment variable `APIFY_TOKEN` in your n8n instance (never pass `?token=` in query strings).\n2. Open the **Run SaaS Pricing & Changelog Monitor** node and replace the sample `urls` with your competitors (use direct RSS/Atom feeds when available — e.g. `github.blog/changelog/feed/` is 94% smaller than HTML).\n3. Select your Slack credential and target `#channel` in **Slack Alert**.\n4. Activate the workflow. For **> 40 URLs**, switch to async `POST .../runs` + Apify webhook.",
+        "height": 340,
+        "width": 520,
+        "color": 4
+      },
+      "id": "sticky-overview-1",
+      "name": "Sticky Note — Setup & Purpose",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [140, -100]
+    },
+    {
+      "parameters": {
+        "content": "### Step 1 & 2 — Schedule & Monitor\n- Runs daily at 08:00 (adjust timezone/interval as needed).\n- Calls `oriented_dot~saas-pricing-changelog-monitor` via `Authorization: Bearer {{$env.APIFY_TOKEN}}`.\n- Persists snapshots inside your own Apify Key-Value Store (`stateStoreName`). Use a distinct store name if two workflows monitor overlapping URLs.",
+        "height": 190,
+        "width": 440,
+        "color": 5
+      },
+      "id": "sticky-fetch-2",
+      "name": "Sticky Note — Fetch & State",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 460]
+    },
+    {
+      "parameters": {
+        "content": "### Step 3 & 4 — Filter & Alert\n- **IF node** checks strict boolean `{{$json.changed}} === true`.\n- First-run `baseline` captures, `unchanged` pages, and HTTP errors (`403`/`404`/SPA/SSRF/`robots.txt`) return `changed: false` and never spam Slack.\n- **Slack Alert** sends the URL, `diffSummary`, `addedPrices`, and `removedPrices`.",
+        "height": 190,
+        "width": 440,
+        "color": 6
+      },
+      "id": "sticky-alert-3",
+      "name": "Sticky Note — Filter & Slack",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [700, 460]
+    },
+    {
+      "parameters": {
         "rule": {
           "interval": [
             {
