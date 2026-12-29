@@ -1,0 +1,138 @@
+{
+  "name": "Monitor SaaS Competitor Pricing & Changelogs to Slack (Zero False Positives)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger-1",
+      "name": "Schedule Trigger (Daily 08:00)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/oriented_dot~saas-pricing-changelog-monitor/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.APIFY_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"urls\": [\n    \"https://apify.com/pricing\",\n    \"https://developers.cloudflare.com/workers-ai/platform/pricing/\",\n    \"https://github.blog/changelog/feed/\"\n  ],\n  \"stateStoreName\": \"n8n-competitor-watch-prod\",\n  \"emitUnchanged\": false,\n  \"includeFullText\": false,\n  \"respectRobotsTxt\": true\n}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "http-request-apify-1",
+      "name": "Run SaaS Pricing & Changelog Monitor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-changed-true",
+              "leftValue": "={{$json.changed}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-changed-true-1",
+      "name": "IF Real Change (changed === true)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [740, 300]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#competitor-watch"
+        },
+        "text": "=Pricing / Changelog change detected\nURL: {{$json.url}}\nSummary: {{$json.diffSummary}}\nAdded prices: {{($json.addedPrices || []).join(', ') || 'none'}}\nRemoved prices: {{($json.removedPrices || []).join(', ') || 'none'}}\nChecked at: {{$json.checkedAt}}",
+        "otherOptions": {}
+      },
+      "id": "slack-notify-1",
+      "name": "Slack Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1000, 220]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger (Daily 08:00)": {
+      "main": [
+        [
+          {
+            "node": "Run SaaS Pricing & Changelog Monitor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run SaaS Pricing & Changelog Monitor": {
+      "main": [
+        [
+          {
+            "node": "IF Real Change (changed === true)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Real Change (changed === true)": {
+      "main": [
+        [
+          {
+            "node": "Slack Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}
